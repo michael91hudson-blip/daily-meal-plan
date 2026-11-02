@@ -362,10 +362,20 @@ window.CONTENT = {
    "Sauces to skip: sweet or creamy sauces (BBQ, teriyaki, ranch) add real calories, so leave them out or count them."
   ]
  },
+ "own": {
+  "title": "My Own Foods",
+  "purpose": "Foods you choose yourself, swapped in for a menu meal or snack.",
+  "bullets": [
+   "Swap any meal or snack on the menu for a food you want. Pick one with the same or fewer calories than the option it replaces, but no more than about 100 calories fewer, so the daily total stays about the same.",
+   "For breakfast, lunch, or dinner, the food you pick needs at least 20 g of protein.",
+   "Find the calories and protein on the package label. The numbers on the label are for one serving, so if you eat two servings, double them. For food without a label, look it up in USDA FoodData Central (fdc.nal.usda.gov).",
+   "Write foods you like in the tables below so they become regular options."
+  ]
+ },
  "numbers": {
   "title": "About the Numbers",
   "purpose": "Where the food values come from.",
-  "text": "Food values are calculated from USDA nutrient data (Standard Reference, now in USDA FoodData Central), with fruit sizes from the FDA raw fruit chart. They are estimates, and brands vary, so check package labels. Calorie adjustments are also estimates. All sources are listed in the Overview."
+  "text": "Food values are calculated from USDA nutrient data (Standard Reference, now in USDA FoodData Central), with fruit sizes from the FDA raw fruit chart. They are estimates, and brands vary, so check package labels. Calorie adjustments and the 100-calorie swap limit are also estimates. All sources are listed in the Overview."
  }
 };
 window.CONTENT.plan = { start: '2026-10-26', weeks: 4 };
@@ -382,5 +392,11 @@ window.CONTENT.help = {
   thisWeek: "This week's menu",
   menuBrowse: "Browse this menu. To mark what you ate, go back to Today.",
   historyLine: "Each day shows what you picked at each meal. Nothing is sent anywhere.",
-  historyEmpty: "No days yet. Picks you tap on the Today screen will show here."
+  historyEmpty: "No days yet. Picks you tap on the Today screen will show here.",
+  ownLine1: "Build a swap for any menu meal or snack. Saved meals show up as pick buttons on Today.",
+  ownLine2: "Foods in the search come from USDA FoodData Central (FNDDS 2021\u20132023).",
+  builderLine: "Choose what this replaces, then add foods. The app checks the swap rule as you go.",
+  searchLine: "Type part of a name, like 'pizza' or 'chicken breast'.",
+  labelLine: "Use the numbers for one serving from the label, then enter how many servings.",
+  savedMealsLine: "Your saved meals for this meal show as extra buttons."
 };
