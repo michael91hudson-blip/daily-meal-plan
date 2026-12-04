@@ -132,3 +132,56 @@ ul.pl-list ul{margin:6px 0;padding-left:20px}
 .mbtns .btn{flex:1}
 .modal:not(.ready) .mbtns .btn{opacity:.4}
 .warn-t:empty{display:none}
+
+/* ================= Themes, Nunito font and gentle motion (same look as the workout app) =================
+   Everything above is unchanged. The look is picked on the Theme screen (Match phone, Soft glow, Dark athletic, Sunrise);
+   app.js puts data-theme="glow|dark|sun" on the page. With no data-theme the old look shows. */
+@font-face{font-family:"Nunito";font-style:normal;font-weight:200 1000;font-display:swap;src:url("fonts/nunito-latin-wght-normal.woff2") format("woff2-variations"),url("fonts/nunito-latin-wght-normal.woff2") format("woff2")}
+
+html[data-theme="glow"]{--bg:#f7f2ee;--bgimg:linear-gradient(160deg,#fdf1ea 0%,#eef4fc 55%,#ecf6ee 100%);--ink:#1f2430;--muted:#5a6272;--card:rgba(255,255,255,.78);--line:#d9d3e3;
+  --btn:#3a5fd0;--btn2:#7b4fd6;--btn-ink:#fff;--glow:rgba(91,110,225,.45);--shadow:0 6px 18px rgba(60,70,120,.14);
+  --inputbg:#fff;--rowbg:rgba(255,255,255,.72);--altbg:rgba(255,255,255,.88);--barbg:#e4e1ec;--blur:blur(10px)}
+html[data-theme="dark"]{--bg:#0e1117;--bgimg:radial-gradient(120% 80% at 50% 0%,#1b2433 0%,#0e1117 62%);--ink:#eaf0f8;--muted:#9aa7ba;--card:rgba(26,32,43,.92);--line:#2c3646;
+  --warm-fill:#34200f;--warm-line:#ff8a3d;--work-fill:#10243f;--work-line:#3d9bff;--cool-fill:#12301c;--cool-line:#8be04e;
+  --btn:#2f7bff;--btn2:#00b8ff;--btn-ink:#fff;--glow:rgba(61,155,255,.55);--shadow:0 6px 20px rgba(0,0,0,.5);
+  --inputbg:#0f141c;--rowbg:rgba(255,255,255,.06);--altbg:rgba(255,255,255,.07);--barbg:rgba(255,255,255,.14);--blur:none;color-scheme:dark}
+html[data-theme="sun"]{--bg:#fff6e6;--bgimg:linear-gradient(170deg,#fffaf0 0%,#ffe9c9 60%,#ffdcc8 100%);--ink:#3a2030;--muted:#7a5a68;--card:rgba(255,255,255,.88);--line:#efd2b4;
+  --warm-fill:#FFE0C7;--warm-line:#FF9A62;--work-fill:#F6DDEE;--work-line:#C0629B;--cool-fill:#FFF0B8;--cool-line:#E7B02E;
+  --btn:#d9482f;--btn2:#a8326b;--btn-ink:#fff;--glow:rgba(217,72,47,.45);--shadow:0 6px 18px rgba(150,70,40,.16);
+  --inputbg:#fff;--rowbg:rgba(255,255,255,.72);--altbg:rgba(255,255,255,.9);--barbg:#f2dcc3;--blur:blur(6px)}
+
+html[data-theme]{--fill:var(--work-fill);--edge:var(--work-line)}
+html[data-theme]{--warn:#b00020;--okc:#1b6e2d;--danger:#b00020}
+html[data-theme="dark"]{--warn:#ff8a9a;--okc:#7be08a;--danger:#d62f45}
+html[data-theme] body{font-family:"Nunito",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);background-image:var(--bgimg);background-attachment:fixed;color:var(--ink)}
+html[data-theme] button,html[data-theme] input,html[data-theme] select{font-family:inherit}
+html[data-theme] h1{font-weight:900;letter-spacing:-.01em}
+html[data-theme] .acc-name,html[data-theme] .screen h2.part{font-weight:900}
+
+/* buttons */
+html[data-theme] .btn{border-radius:26px;border-color:transparent;background-color:var(--btn);background-image:linear-gradient(135deg,var(--btn),var(--btn2));color:var(--btn-ink);font-weight:800;box-shadow:var(--shadow);transition:transform .12s ease,box-shadow .2s ease,filter .2s ease}
+html[data-theme] .btn:active{transform:scale(.94);box-shadow:0 0 16px var(--glow);filter:brightness(1.08)}
+html[data-theme] .btn.alt,html[data-theme] .btn.off,html[data-theme] .viewsw .btn.off,html[data-theme] .picks .seg .btn.off,html[data-theme] .seg.wrap .btn.off{background-image:none;background-color:var(--altbg);color:var(--btn);border:2px solid var(--btn)}
+html[data-theme] .btn.on,html[data-theme] .viewsw .btn.on,html[data-theme] .picks .seg .btn.on,html[data-theme] .seg.wrap .btn.on{background-color:var(--btn);background-image:linear-gradient(135deg,var(--btn),var(--btn2));color:var(--btn-ink);border-color:transparent;box-shadow:0 0 14px var(--glow)}
+html[data-theme] .btn:disabled{box-shadow:none}
+html[data-theme] .btn.danger{background-image:none;background-color:var(--danger);color:#fff;border-color:transparent}
+html[data-theme] .icon-btn{background:var(--altbg);color:var(--btn);border:2px solid var(--btn);border-radius:16px;box-shadow:var(--shadow)}
+html[data-theme] .tag{background:var(--altbg);color:var(--btn);border-color:var(--btn)}
+
+/* boxes */
+html[data-theme] .acc-head,html[data-theme] .opt{border-radius:20px;border-color:var(--edge);background-color:var(--fill);background-image:linear-gradient(160deg,var(--fill) 0%,color-mix(in srgb,var(--edge) 38%,var(--fill)) 100%);box-shadow:var(--shadow)}
+html[data-theme] .opt .pl{background:var(--rowbg);border-radius:14px;border-color:var(--edge)}
+html[data-theme] .today-top,html[data-theme] .kv,html[data-theme] .hday,html[data-theme] .own-item,html[data-theme] .fline,html[data-theme] .picked{background:var(--card);border-radius:20px;border-color:var(--line);box-shadow:var(--shadow);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur)}
+html[data-theme] .sugg{background:var(--rowbg);border-color:var(--cool-line);border-radius:14px}
+html[data-theme] .field input,html[data-theme] .field select{background:var(--inputbg);color:var(--ink);border-color:var(--line);border-radius:14px}
+html[data-theme] .delzone{border-top-color:var(--line)}
+html[data-theme] .modal-box{background:var(--inputbg);border-color:var(--warn);border-radius:22px;box-shadow:var(--shadow)}
+html[data-theme] .warn-t,html[data-theme] .warn-sign{color:var(--warn)}
+html[data-theme] .ok-t{color:var(--okc)}
+
+/* gentle motion */
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+html[data-theme] #app>.screen{animation:rise .35s ease both}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important}
+}

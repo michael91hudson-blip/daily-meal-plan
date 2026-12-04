@@ -1,9 +1,9 @@
 /* Offline copy. Saves every file on the first visit. With a signal the newest
    files load; with no signal the saved files open. Change VERSION on each update. */
-var VERSION = 'meals-20261102';
+var VERSION = 'meals-20261204';
 var FILES = [
-  './', 'index.html', 'styles.css?v=20261102', 'content.js?v=20261102', 'foods.js?v=20261102', 'app.js?v=20261102',
-  'manifest.webmanifest', 'icon-192.png', 'icon-512.png'
+  './', 'index.html', 'styles.css?v=20261204', 'content.js?v=20261204', 'foods.js?v=20261204', 'app.js?v=20261204',
+  'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'fonts/nunito-latin-wght-normal.woff2'
 ];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));

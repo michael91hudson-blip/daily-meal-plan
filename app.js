@@ -33,6 +33,21 @@
     set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* ignore */ } }
   };
 
+  /* ---------- the look: same themes as the workout app ---------- */
+  var THEMES = [{ t: 'Match phone', v: 'match' }, { t: 'Soft glow', v: 'glow' }, { t: 'Dark athletic', v: 'dark' }, { t: 'Sunrise', v: 'sun' }];
+  var BARCOLOR = { glow: '#9DC3E6', dark: '#0e1117', sun: '#ffe9c9' };
+  var themePick = store.get('theme', 'match');
+  if (['match', 'glow', 'dark', 'sun'].indexOf(themePick) < 0) themePick = 'match';
+  var darkMq = null;
+  try { darkMq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null; } catch (e) { darkMq = null; }
+  function applyTheme() {
+    var t = themePick === 'match' ? ((darkMq && darkMq.matches) ? 'dark' : 'glow') : themePick;
+    document.documentElement.setAttribute('data-theme', t);
+    try { var m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', BARCOLOR[t]); } catch (e) { /* ignore */ }
+  }
+  applyTheme();
+  try { if (darkMq) { if (darkMq.addEventListener) darkMq.addEventListener('change', applyTheme); else if (darkMq.addListener) darkMq.addListener(applyTheme); } } catch (e) { /* ignore */ }
+
   /* ---------- dates and plan weeks ---------- */
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function isoOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -222,6 +237,7 @@
     go(C.own.title, renderOwn);
     go(C.numbers.title, renderNumbers);
     go('Past days', renderHistory);
+    go('Theme', renderTheme);
     scr.appendChild(nav);
     appEl.appendChild(scr);
     window.scrollTo(0, y);
@@ -277,6 +293,25 @@
     appEl.textContent = '';
     var N = C.numbers;
     appEl.appendChild(h('div', { class: 'screen' }, backBtn(), heading(N.title, N.purpose), h('p', {}, N.text), backBtn()));
+    window.scrollTo(0, 0);
+  }
+  function renderTheme() {
+    appEl.textContent = '';
+    var seg = h('div', { class: 'seg wrap' }), btns = [];
+    function paint() {
+      btns.forEach(function (x) {
+        var on = themePick === x.v;
+        x.b.className = 'btn small ' + (on ? 'on' : 'off');
+        x.b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    THEMES.forEach(function (o) {
+      var b = h('button', { class: 'btn small', type: 'button', onclick: function () { themePick = o.v; store.set('theme', o.v); applyTheme(); paint(); } }, o.t);
+      btns.push({ b: b, v: o.v }); seg.appendChild(b);
+    });
+    paint();
+    appEl.appendChild(h('div', { class: 'screen' }, backBtn(), h('h1', {}, 'Theme'),
+      helpLine("Look of the app (Match phone follows your phone's light or dark setting)"), seg, backBtn()));
     window.scrollTo(0, 0);
   }
   function pickLine(day, who) {
