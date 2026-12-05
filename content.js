@@ -1136,9 +1136,11 @@ window.CONTENT = {
 /* Short explanations written for the app itself (not from the document). */
 window.CONTENT.help = {
   switchLine: "Choose whose portions to show: His, Her, or Both. This phone remembers your choice.",
-  rowsLine: "Tap a meal to open it, then add the foods you ate. The totals above update as you go.",
-  addLine: "Tap a group to open it, then tap a food to add one portion. Tap \u2715 to remove a food. Your days stay on this phone.",
+  rowsLine: "Tap a meal to open it. Search for a food, set the portion, and tap the plus sign to add more. Tap Done to check the meal.",
+  addLine: "Type a food and tap it in the list. If it is not there, tap Add at the bottom of the list. Tap \u2715 to remove a food. The \u2661 shows everything you saved.",
   chartLine: "Tap a group to see its foods and portions.",
+  searchHint: "Type part of a name, like 'egg' or 'chicken breast'.",
+  saveLine: "Save this meal to add it again with one tap.",
   historyLine: "Each day shows what you ate and the day's totals. Nothing is sent anywhere.",
   historyEmpty: "No days yet. Foods you add on the Today screen will show here.",
   ownLine1: "Save foods and meals here. They show as buttons on Today.",

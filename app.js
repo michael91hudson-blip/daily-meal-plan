@@ -192,7 +192,6 @@
       c.ok && !c.msgs.length ? h('p', { class: 'ok-t' }, 'On target') : null);
   }
   function portionText(x) { return x.t + ' (' + x.k + ' kcal, ' + x.p + ' g)'; }
-  function entryOfFood(f) { return { n: f.name, a: fAmt(f), k: fK(f), p: fP(f) }; }
   function entryOfMeal(m) {
     var t = totalsOf(m.foods);
     return { n: m.name, a: m.foods.map(function (f) { return f.name; }).join(', '), k: t.k, p: t.p };
@@ -211,37 +210,230 @@
     };
     return h('div', { class: 'grp' }, head, body);
   }
-  function foodButton(name, line1, line2, onclick) {
-    return h('button', { class: 'own-item', type: 'button', onclick: onclick }, h('b', {}, name), h('span', { class: 'fa' }, line1), h('span', { class: 'fn' }, line2));
+  /* ---------- the meal flow: search, add, Done, save ---------- */
+  var ui = { who: {}, mode: {} };
+  var usdaLc = null;
+  function words(text) { return text.toLowerCase().split(/[^a-z0-9%]+/).filter(Boolean); }
+  function hasWords(name, ws) { var n = name.toLowerCase(); return ws.every(function (w) { return n.indexOf(w) >= 0; }); }
+  function usdaSearch(ws) {
+    var out = [], F = window.FOODS;
+    if (!F || !ws.length) return out;
+    if (!usdaLc) usdaLc = F.map(function (x) { return x[0].toLowerCase(); });
+    for (var i = 0; i < F.length; i++) {
+      var ok = true;
+      for (var j = 0; j < ws.length; j++) if (usdaLc[i].indexOf(ws[j]) < 0) { ok = false; break; }
+      if (ok) out.push(i);
+    }
+    out.sort(function (a, b) { return F[a][0].length - F[b][0].length; });
+    return out.slice(0, 30);
   }
+  function foodKey(f) { return f.name + '|' + fAmt(f) + '|' + fK(f); }
+  function saveOwnFood(who, f) {
+    var O = ownData();
+    if (O[who].foods.some(function (x) { return foodKey(x) === foodKey(f); })) return;
+    var c = clone(f); c.id = uid(); O[who].foods.push(c); saveOwn(O);
+  }
+  function chartFood(f, x, q) { return { name: f.name, qty: q == null ? 1 : q, unit: x.t, kpu: x.k, ppu: x.p, fmt: 'p' }; }
+  function entryOfFood(f) { var c = clone(f); delete c.id; return { n: f.name, a: fAmt(f), k: fK(f), p: fP(f), f: c }; }
+  function foodOfEntry(e) { return e.f ? clone(e.f) : { name: e.n, amount: e.a || '', qty: 1, kpu: e.k, ppu: e.p, typed: true }; }
+  function resizeEntry(iso, who, meal, i, q) {
+    var day = getDay(iso), e = day[who] && day[who][meal] && day[who][meal][i];
+    if (!e || !e.f) return;
+    e.f.qty = q; e.a = fAmt(e.f); e.k = fK(e.f); e.p = fP(e.f); putDay(iso, day);
+  }
+  function foodButton(name, line1, line2, onclick) {
+    return h('button', { class: 'own-item', type: 'button', onclick: onclick }, h('b', {}, name), line1 ? h('span', { class: 'fa' }, line1) : null, h('span', { class: 'fn' }, line2));
+  }
+
+  /* the search box with the ♥ list; foods picked here go into this meal */
+  function searchPanel(meal, iso, who, canCancel) {
+    var box = h('div', { class: 'srch' }), res = h('div', {}), pick = h('div', {}), showSaved = false;
+    var q = field('Search or type a food', { type: 'search', autocomplete: 'off' });
+    var heart = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Show everything you saved', 'aria-pressed': 'false' }, '♡');
+    box.appendChild(h('div', { class: 'srow' }, q.el, heart));
+    box.appendChild(pick); box.appendChild(res);
+    if (canCancel) box.appendChild(h('button', { class: 'btn alt small', type: 'button', onclick: function () { ui.mode[meal.name] = 'idle'; renderToday(true); } }, 'Cancel'));
+    function finish(foods) {
+      foods.forEach(function (f) { addEntry(iso, who, meal.name, entryOfFood(f)); });
+      ui.mode[meal.name] = 'idle'; renderToday(true);
+    }
+    function paintHeart() { heart.textContent = showSaved ? '♥' : '♡'; heart.setAttribute('aria-pressed', showSaved ? 'true' : 'false'); }
+    function savedButtons(O, ws) {
+      var n = 0;
+      O.meals.forEach(function (m) {
+        if (ws && !hasWords(m.name, ws)) return;
+        if (!n) res.appendChild(h('p', { class: 'sublabel' }, 'Saved meals'));
+        n++; var e = entryOfMeal(m);
+        res.appendChild(foodButton(m.name, e.a, e.k + ' kcal · ' + e.p + ' g protein', function () { finish(m.foods.map(function (f) { return clone(f); })); }));
+      });
+      var m2 = 0;
+      O.foods.forEach(function (f) {
+        if (ws && !hasWords(f.name, ws)) return;
+        if (!m2) res.appendChild(h('p', { class: 'sublabel' }, 'Saved foods'));
+        m2++; n++;
+        res.appendChild(foodButton(f.name, fAmt(f), fK(f) + ' kcal · ' + fP(f) + ' g protein', function () { finish([clone(f)]); }));
+      });
+      return n;
+    }
+    function preview(pv, f) { pv.textContent = f ? fK(f) + ' kcal · ' + fP(f) + ' g protein' : ''; }
+    function choosePlan(f, x) {
+      var qf = field('Amount (1 = ' + x.t + ')', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: '1' });
+      var pv = h('p', { class: 'optinfo' }), er = h('p', { class: 'warn-t' }), add = h('button', { class: 'btn', type: 'button' }, 'Add to meal');
+      function calc() { var n = qtyNum(qf.input.value); var r = isNaN(n) ? null : chartFood(f, x, n); preview(pv, r); return r; }
+      qf.input.oninput = calc;
+      add.onclick = function () { var r = calc(); if (!r) { er.textContent = 'Enter the amount as a number, like 1, 1.5 or 1/2.'; return; } finish([r]); };
+      pick.textContent = '';
+      pick.appendChild(h('div', { class: 'picked' }, h('b', {}, f.name), h('span', { class: 'fa' }, 'Plan portion: ' + x.t), qf.el, pv, er, add));
+      calc();
+    }
+    function chooseUsda(idx) {
+      var F = window.FOODS[idx], units = F[3].map(function (p) { return { t: p[0], kpu: F[1] * p[1] / 100, ppu: F[2] * p[1] / 100, fmt: 'p' }; });
+      units.push({ t: 'grams', unit: 'g', kpu: F[1] / 100, ppu: F[2] / 100 });
+      units.push({ t: 'ounces', unit: 'oz', kpu: F[1] * 0.283495, ppu: F[2] * 0.283495 });
+      var qf = field('Amount', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: '1' });
+      var us = h('select', {}, units.map(function (u, i) { return h('option', { value: String(i) }, u.t); }));
+      var pv = h('p', { class: 'optinfo' }), er = h('p', { class: 'warn-t' }), add = h('button', { class: 'btn', type: 'button' }, 'Add to meal');
+      function calc() {
+        var n = qtyNum(qf.input.value), u = units[+us.value];
+        var r = isNaN(n) ? null : { name: F[0], qty: n, unit: u.unit || u.t, kpu: u.kpu, ppu: u.ppu, fmt: u.fmt, src: 'usda' };
+        preview(pv, r); return r;
+      }
+      qf.input.oninput = calc; us.onchange = calc;
+      add.onclick = function () { var r = calc(); if (!r) { er.textContent = 'Enter the amount as a number, like 1, 1.5 or 1/2.'; return; } finish([r]); };
+      pick.textContent = '';
+      pick.appendChild(h('div', { class: 'picked' }, h('b', {}, F[0]), qf.el, h('label', { class: 'field' }, h('span', { class: 'fl' }, 'Portion'), us), pv, er, add));
+      calc();
+    }
+    /* the food is not in the lists: add it here, and it is saved to your foods */
+    function newFood(text) {
+      var kind = 'typed', form = h('div', {}), seg = h('div', { class: 'seg wrap' });
+      function paint() {
+        seg.textContent = ''; form.textContent = '';
+        [['typed', 'Type it in'], ['label', 'Package label']].forEach(function (m) {
+          seg.appendChild(h('button', { class: 'btn ' + (kind === m[0] ? 'on' : 'off'), type: 'button', 'aria-pressed': kind === m[0] ? 'true' : 'false',
+            onclick: function () { kind = m[0]; paint(); } }, m[1]));
+        });
+        var fn = field('Food', { type: 'text', autocomplete: 'off', value: text }), er = h('p', { class: 'warn-t' }), add = h('button', { class: 'btn', type: 'button' }, 'Add to meal');
+        if (kind === 'typed') {
+          var fa = field('Amount', { type: 'text', autocomplete: 'off' }), fk = numField('Calories'), fp = numField('Protein (g)');
+          add.onclick = function () {
+            var k = num(fk.input.value), p = num(fp.input.value), nm = fn.input.value.trim();
+            if (!nm || isNaN(k) || isNaN(p)) { er.textContent = 'Enter the food name, and calories and protein as numbers.'; return; }
+            var f = { name: nm, amount: fa.input.value.trim(), qty: 1, kpu: k, ppu: p, typed: true };
+            saveOwnFood(who, f); finish([f]);
+          };
+          [fn.el, fa.el, fk.el, fp.el, er, add].forEach(function (e) { form.appendChild(e); });
+        } else {
+          var br = field('Brand (optional)', { type: 'text', autocomplete: 'off' }), lk = numField('Calories per serving'), lp = numField('Protein per serving (g)'), ls = numField('Servings');
+          ls.input.value = '1';
+          add.onclick = function () {
+            var k = num(lk.input.value), p = num(lp.input.value), s = qtyNum(ls.input.value), nm = fn.input.value.trim(), b = br.input.value.trim();
+            if (!nm || isNaN(k) || isNaN(p) || isNaN(s)) { er.textContent = 'Enter the food name, and calories, protein and servings as numbers.'; return; }
+            var f = { name: b ? nm + ' (' + b + ')' : nm, qty: s, unit: 'serving', unitPl: 'servings', kpu: k, ppu: p, src: 'label' };
+            saveOwnFood(who, f); finish([f]);
+          };
+          [helpLine(C.help.labelLine), fn.el, br.el, lk.el, lp.el, ls.el, er, add].forEach(function (e) { form.appendChild(e); });
+        }
+      }
+      pick.textContent = '';
+      pick.appendChild(h('div', { class: 'picked' }, seg, form));
+      paint();
+    }
+    function run() {
+      res.textContent = ''; pick.textContent = '';
+      var O = ownData()[who], t = q.input.value.trim(), ws = words(t);
+      if (showSaved) {
+        if (!savedButtons(O, null)) res.appendChild(h('p', { class: 'sub' }, 'Nothing saved yet.'));
+        return;
+      }
+      if (!ws.length) { res.appendChild(helpLine(C.help.searchHint)); return; }
+      savedButtons(O, ws);
+      var shown = 0;
+      C.chart.groups.forEach(function (g) {
+        g.foods.forEach(function (f) {
+          var x = f[who]; if (!x || shown >= 12 || !hasWords(f.name, ws)) return;
+          if (!shown) res.appendChild(h('p', { class: 'sublabel' }, 'Portion Chart'));
+          shown++;
+          res.appendChild(foodButton(f.name, x.t, x.k + ' kcal · ' + x.p + ' g protein', function () { choosePlan(f, x); }));
+        });
+      });
+      var ix = usdaSearch(ws);
+      if (ix.length) res.appendChild(h('p', { class: 'sublabel' }, 'USDA list'));
+      ix.forEach(function (i) { res.appendChild(foodButton(window.FOODS[i][0], '', '', function () { chooseUsda(i); })); });
+      res.appendChild(h('button', { class: 'own-item addnew', type: 'button', onclick: function () { newFood(t); } }, h('b', {}, 'Add "' + t + '"'), h('span', { class: 'fa' }, 'Not in the list? Add it here.')));
+    }
+    q.input.oninput = function () { showSaved = false; paintHeart(); run(); };
+    heart.onclick = function () { showSaved = !showSaved; paintHeart(); run(); };
+    run();
+    setTimeout(function () { try { q.input.focus(); } catch (e) { /* ignore */ } }, 0);
+    return box;
+  }
+
+  /* after Done: what the meal adds up to, what it does to the day, and ways to fix it */
+  function donePanel(meal, iso, day, who) {
+    var list = listOf(day, who, meal.name), s = sumList(list), c = dayCheck(day, who), N = c.N, MP = C.numbers_t.mealPro;
+    var box = h('div', { class: 'donebox' }), proMeal = PRO_MEALS.indexOf(meal.name) >= 0;
+    var needP = (proMeal && s.p < MP) ? MP - s.p : 0, over = c.T.k - N.cal[1], fixes = [];
+    box.appendChild(h('p', { class: 'total' }, meal.name + ': ' + s.k + ' kcal, ' + s.p + ' g protein'));
+    if (needP) box.appendChild(h('p', { class: 'warn-t' }, 'Protein: needs at least ' + MP + ' g (has ' + s.p + ' g).'));
+    else if (proMeal) box.appendChild(h('p', { class: 'ok-t' }, 'Protein: at least ' + MP + ' g'));
+    if (over > 0) box.appendChild(h('p', { class: 'warn-t' }, 'This puts you ' + fmt(over) + ' calories over your day (range ' + fmt(N.cal[0]) + '–' + fmt(N.cal[1]) + ').'));
+    else box.appendChild(h('p', { class: 'sub' }, 'Your day so far: ' + fmt(c.T.k) + ' kcal (range ' + fmt(N.cal[0]) + '–' + fmt(N.cal[1]) + ').'));
+    if (needP) {
+      var g = chartGroup(meal.name === 'Breakfast' ? 'Protein (breakfast)' : 'Protein (lunch and dinner)');
+      var cand = g.foods.filter(function (f) { return f[who]; });
+      var enough = cand.filter(function (f) { return f[who].p >= needP; }).sort(function (a, b) { return a[who].k - b[who].k; });
+      var L = (enough.length ? enough : cand.slice().sort(function (a, b) { return b[who].p - a[who].p; })).slice(0, 3);
+      L.forEach(function (f) {
+        var x = f[who];
+        fixes.push(h('div', { class: 'sugg' }, h('span', {}, 'Add ' + x.t + ' ' + f.name + ' (+' + x.k + ' kcal, +' + x.p + ' g)'),
+          h('button', { class: 'btn small', type: 'button', onclick: function () { addEntry(iso, who, meal.name, entryOfFood(chartFood(f, x))); renderToday(true); } }, 'Add')));
+      });
+    }
+    if (over > 0 && list.length) {
+      var ti = 0; list.forEach(function (e, i) { if (e.k > list[ti].k) ti = i; });
+      var top = list[ti], allowed = N.cal[1] - (c.T.k - top.k);
+      if (top.f && allowed > 0 && top.f.kpu > 0) {
+        var f = top.f, step = f.unit === 'g' ? 1 : 0.25, q = Math.floor(allowed / f.kpu / step) * step;
+        while (q > 0 && Math.round(q * f.kpu) > allowed) q -= step;
+        if (q > 0 && q < f.qty) {
+          fixes.push(h('div', { class: 'sugg' }, h('span', {}, 'Use about ' + fAmt(f, q) + ' of ' + top.n + ' instead of ' + fAmt(f) + '.'),
+            h('button', { class: 'btn small', type: 'button', onclick: function () { resizeEntry(iso, who, meal.name, ti, q); renderToday(true); } }, 'Use this amount')));
+        }
+      }
+      fixes.push(h('div', { class: 'sugg' }, h('span', {}, 'Or take out ' + top.n + ' (' + top.k + ' kcal).'),
+        h('button', { class: 'btn small', type: 'button', onclick: function () { removeEntry(iso, who, meal.name, ti); renderToday(true); } }, 'Remove')));
+    }
+    if (fixes.length) { box.appendChild(h('p', { class: 'sublabel' }, 'Ways to fix it')); fixes.forEach(function (x) { box.appendChild(x); }); }
+    var nm = field('Meal name', { type: 'text', autocomplete: 'off', value: list.length ? list[0].n : '' }), msg = h('p', { class: 'ok-t' });
+    var save = h('button', { class: 'btn', type: 'button' }, 'Save this meal');
+    save.onclick = function () {
+      if (!list.length) return;
+      var name = nm.input.value.trim() || list[0].n, O = ownData();
+      O[who].meals.push({ id: uid(), name: name, foods: list.map(foodOfEntry) });
+      saveOwn(O); msg.textContent = 'Saved as ' + name + '. Find it under the ♡ button.';
+    };
+    box.appendChild(h('p', { class: 'help' }, C.help.saveLine));
+    box.appendChild(nm.el); box.appendChild(save); box.appendChild(msg);
+    return box;
+  }
+
   function personBlock(meal, iso, day, who) {
-    var box = h('div', { class: 'person' }, h('div', { class: 'lab' }, whoName(who))), list = listOf(day, who, meal.name);
-    if (!list.length) box.appendChild(h('p', { class: 'sub' }, 'Nothing added yet.'));
+    var key = meal.name, list = listOf(day, who, key), mode = ui.mode[key] || (list.length ? 'idle' : 'search');
+    if (!list.length) mode = 'search';
+    var box = h('div', { class: 'person' }, h('div', { class: 'lab' }, whoName(who)));
     list.forEach(function (e, i) {
       box.appendChild(h('div', { class: 'fline' },
         h('div', { class: 'ft' }, h('b', {}, e.n), e.a ? h('span', { class: 'fa' }, e.a) : null, h('span', { class: 'fn' }, e.k + ' kcal · ' + e.p + ' g protein')),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Remove ' + e.n, onclick: function () { removeEntry(iso, who, meal.name, i); renderToday(true); } }, '✕')));
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Remove ' + e.n, onclick: function () { removeEntry(iso, who, key, i); renderToday(true); } }, '✕')));
     });
-    meal.groups.forEach(function (gn) {
-      var g = chartGroup(gn), btns = [];
-      g.foods.forEach(function (f) {
-        var x = f[who]; if (!x) return;
-        btns.push(foodButton(f.name, x.t, x.k + ' kcal · ' + x.p + ' g protein', function () {
-          addEntry(iso, who, meal.name, { n: f.name, a: x.t, k: x.k, p: x.p }); renderToday(true);
-        }));
-      });
-      box.appendChild(groupBox(who + '|' + meal.name + '|' + gn, gn, btns));
-    });
-    var O = ownData()[who], mine = [];
-    O.meals.forEach(function (m) {
-      var e = entryOfMeal(m);
-      mine.push(foodButton(m.name, e.a, e.k + ' kcal · ' + e.p + ' g protein', function () { addEntry(iso, who, meal.name, entryOfMeal(m)); renderToday(true); }));
-    });
-    O.foods.forEach(function (f) {
-      var e = entryOfFood(f);
-      mine.push(foodButton(f.name, e.a, e.k + ' kcal · ' + e.p + ' g protein', function () { addEntry(iso, who, meal.name, entryOfFood(f)); renderToday(true); }));
-    });
-    if (mine.length) box.appendChild(groupBox(who + '|' + meal.name + '|mine', 'Your foods', mine));
+    if (mode === 'search') {
+      box.appendChild(searchPanel(meal, iso, who, list.length > 0));
+    } else {
+      box.appendChild(h('button', { class: 'btn plus', type: 'button', onclick: function () { ui.mode[key] = 'search'; renderToday(true); } }, '+ Add another food'));
+      if (mode === 'idle') box.appendChild(h('button', { class: 'btn', type: 'button', onclick: function () { ui.mode[key] = 'done'; renderToday(true); } }, 'Done'));
+      else box.appendChild(donePanel(meal, iso, day, who));
+    }
     return box;
   }
   function mealRow(meal, iso, day, view) {
@@ -257,7 +449,19 @@
     body.hidden = !open;
     if (open) {
       body.appendChild(helpLine(C.help.addLine));
-      who.forEach(function (w) { body.appendChild(personBlock(meal, iso, day, w)); });
+      var pick = who[0];
+      if (view === 'both') {
+        pick = ui.who[meal.name] || null;
+        var sw = h('div', { class: 'seg viewsw' });
+        [['his', 'His'], ['her', 'Her']].forEach(function (x) {
+          var on = pick === x[0];
+          sw.appendChild(h('button', { class: 'btn ' + (on ? 'on' : 'off'), type: 'button', 'aria-pressed': on ? 'true' : 'false',
+            onclick: function () { ui.who[meal.name] = x[0]; renderToday(true); } }, x[1]));
+        });
+        body.appendChild(h('p', { class: 'sublabel' }, 'Who is this meal for?'));
+        body.appendChild(sw);
+      }
+      if (pick) body.appendChild(personBlock(meal, iso, day, pick));
     }
     head.onclick = function () { openMeal = (openMeal === meal.name) ? null : meal.name; renderToday(true); };
     return h('div', { class: 'acc ' + meal.cls }, head, body);
@@ -268,7 +472,7 @@
   function renderToday(keepOpen) {
     keepOpen = keepOpen === true;
     var y = keepOpen ? window.scrollY : 0;
-    if (!keepOpen) { openMeal = null; openGroups = {}; }
+    if (!keepOpen) { openMeal = null; openGroups = {}; ui.who = {}; ui.mode = {}; }
     var now = new Date(), iso = isoOf(now), day = getDay(iso), view = getView();
     appEl.textContent = '';
     var scr = h('div', { class: 'screen' }, h('h1', {}, 'Meals'),

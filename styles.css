@@ -199,3 +199,14 @@ html[data-theme] #app>.screen{animation:rise .35s ease both}
 html[data-theme] .grp-head{border-radius:20px;border-color:var(--line);background:var(--card);box-shadow:var(--shadow);color:var(--ink)}
 @media (prefers-reduced-motion:reduce){.grp-body,.acc-body{animation:none}}
 .totals .k{display:inline;margin-right:0;font-size:inherit;color:inherit;margin-top:0}
+
+/* meal search, plus button, Done panel */
+.srow{display:flex;gap:8px;align-items:flex-end}
+.srow .field{flex:1;margin:8px 0}
+.srow .icon-btn{margin-bottom:8px}
+.srch{margin:8px 0}
+.btn.plus{width:100%;margin:8px 0}
+.person .btn{width:100%;margin:6px 0}
+.donebox{margin:8px 0}
+.donebox .field{margin:8px 0}
+.own-item.addnew{border-style:dashed}
