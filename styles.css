@@ -185,3 +185,17 @@ html[data-theme] #app>.screen{animation:rise .35s ease both}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none !important;transition:none !important}
 }
+
+/* day builder: totals, people inside a meal, and tap-to-open food groups */
+.totals .k{display:inline-block;margin-right:6px}
+.totals p{margin:4px 0}
+.person{margin:10px 0 14px}
+.person .lab{font-size:18px;font-weight:800;color:var(--ink);margin:6px 0 4px}
+.person .fline .fa,.person .own-item .fa{display:block}
+.grp{margin:8px 0}
+.grp-head{display:flex;align-items:center;justify-content:space-between;width:100%;text-align:left;min-height:52px;padding:8px 14px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-weight:800;font-size:17px}
+.grp-body{padding:4px 0}
+.nav .btn{margin:6px 0}
+html[data-theme] .grp-head{border-radius:20px;border-color:var(--line);background:var(--card);box-shadow:var(--shadow);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){.grp-body,.acc-body{animation:none}}
+.totals .k{display:inline;margin-right:0;font-size:inherit;color:inherit;margin-top:0}
