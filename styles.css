@@ -217,3 +217,4 @@ html[data-theme] .grp-head{border-radius:20px;border-color:var(--line);backgroun
 .editbox{margin:-2px 0 8px}
 .filepick{display:none}
 .btn.full{display:block;width:100%;margin:8px 0}
+.ver{text-align:center;font-size:13px;color:var(--muted);margin:14px 0 4px}

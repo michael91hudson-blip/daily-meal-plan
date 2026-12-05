@@ -523,6 +523,12 @@
     return h('div', { class: 'acc ' + meal.cls }, head, body);
   }
 
+  /* the version that actually loaded (read from the app.js address in index.html) */
+  function versionLine() {
+    var s = document.querySelector('script[src*="app.js"]'), m = s && String(s.getAttribute('src')).match(/v=(\d+)/);
+    return h('p', { class: 'ver' }, 'Version ' + (m ? m[1] : 'unknown'));
+  }
+
   /* ---------- Backup: save everything to a file, and restore from one ---------- */
   function validFood(f) {
     return f && typeof f === 'object' && typeof f.name === 'string' && f.name && typeof f.qty === 'number' && typeof f.kpu === 'number' && typeof f.ppu === 'number' && f.qty > 0 && f.kpu >= 0 && f.ppu >= 0;
@@ -610,7 +616,7 @@
       rd.readAsText(f);
     };
     appEl.appendChild(h('div', { class: 'screen' }, backBtn(), h('h1', {}, 'Backup'), helpLine(C.help.backupLine),
-      saveB, restB, file, msg, err, backBtn()));
+      saveB, restB, file, msg, err, backBtn(), versionLine()));
     window.scrollTo(0, 0);
   }
 
@@ -645,6 +651,7 @@
     go('Backup', function () { renderBackup(); });
     go('Theme', function () { renderTheme(); });
     scr.appendChild(nav);
+    scr.appendChild(versionLine());
     appEl.appendChild(scr);
     window.scrollTo(0, y);
   }
