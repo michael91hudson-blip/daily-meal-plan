@@ -523,11 +523,9 @@
     return h('div', { class: 'acc ' + meal.cls }, head, body);
   }
 
-  /* the version that actually loaded (read from the app.js address in index.html) */
-  function versionLine() {
-    var s = document.querySelector('script[src*="app.js"]'), m = s && String(s.getAttribute('src')).match(/v=(\d+)/);
-    return h('p', { class: 'ver' }, 'Version ' + (m ? m[1] : 'unknown'));
-  }
+  /* the version of this app (goes up by 0.1 with each upload), with the date and time it was built */
+  var APP_VERSION = 'Version 1.0 \u00b7 Dec 4, 2026 \u00b7 11:53 PM CST';
+  function versionLine() { return h('p', { class: 'ver' }, APP_VERSION); }
 
   /* ---------- Backup: save everything to a file, and restore from one ---------- */
   function validFood(f) {
