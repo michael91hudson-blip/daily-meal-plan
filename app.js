@@ -211,7 +211,7 @@
     return h('div', { class: 'grp' }, head, body);
   }
   /* ---------- the meal flow: search, add, Done, save ---------- */
-  var ui = { who: {}, mode: {} };
+  var ui = { who: {}, mode: {}, edit: null };
   var usdaLc = null;
   function words(text) { return text.toLowerCase().split(/[^a-z0-9%]+/).filter(Boolean); }
   function hasWords(name, ws) { var n = name.toLowerCase(); return ws.every(function (w) { return n.indexOf(w) >= 0; }); }
@@ -287,15 +287,13 @@
       calc();
     }
     function chooseUsda(idx) {
-      var F = window.FOODS[idx], units = F[3].map(function (p) { return { t: p[0], kpu: F[1] * p[1] / 100, ppu: F[2] * p[1] / 100, fmt: 'p' }; });
-      units.push({ t: 'grams', unit: 'g', kpu: F[1] / 100, ppu: F[2] / 100 });
-      units.push({ t: 'ounces', unit: 'oz', kpu: F[1] * 0.283495, ppu: F[2] * 0.283495 });
+      var F = window.FOODS[idx], units = usdaUnits(F);
       var qf = field('Amount', { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: '1' });
       var us = h('select', {}, units.map(function (u, i) { return h('option', { value: String(i) }, u.t); }));
       var pv = h('p', { class: 'optinfo' }), er = h('p', { class: 'warn-t' }), add = h('button', { class: 'btn', type: 'button' }, 'Add to meal');
       function calc() {
         var n = qtyNum(qf.input.value), u = units[+us.value];
-        var r = isNaN(n) ? null : { name: F[0], qty: n, unit: u.unit || u.t, kpu: u.kpu, ppu: u.ppu, fmt: u.fmt, src: 'usda' };
+        var r = isNaN(n) ? null : { name: F[0], qty: n, unit: u.unit || u.t, kpu: u.kpu, ppu: u.ppu, fmt: u.fmt, src: 'usda', fi: idx };
         preview(pv, r); return r;
       }
       qf.input.oninput = calc; us.onchange = calc;
@@ -418,14 +416,72 @@
     return box;
   }
 
+  /* the amount box under a food that is already in a meal */
+  function usdaUnits(F) {
+    var units = F[3].map(function (p) { return { t: p[0], kpu: F[1] * p[1] / 100, ppu: F[2] * p[1] / 100, fmt: 'p' }; });
+    units.push({ t: 'grams', unit: 'g', kpu: F[1] / 100, ppu: F[2] / 100 });
+    units.push({ t: 'ounces', unit: 'oz', kpu: F[1] * 0.283495, ppu: F[2] * 0.283495 });
+    return units;
+  }
+  function putEntryFood(iso, who, meal, i, f) {
+    var day = getDay(iso), e = day[who] && day[who][meal] && day[who][meal][i];
+    if (!e) return;
+    e.f = f; e.a = fAmt(f); e.k = fK(f); e.p = fP(f); putDay(iso, day);
+  }
+  function editPanel(iso, who, meal, i, e) {
+    var box = h('div', { class: 'picked editbox' });
+    if (!e.f) {
+      box.appendChild(h('p', { class: 'sub' }, C.help.editOld));
+      box.appendChild(h('button', { class: 'btn alt small', type: 'button', onclick: function () { ui.edit = null; renderToday(true); } }, 'Close'));
+      return box;
+    }
+    var f = clone(e.f), units = null, us = null, label;
+    if (f.typed) label = 'Amount (1 = the full amount)';
+    else if (f.src === 'label') label = 'Servings';
+    else if (f.src === 'usda') label = 'Amount';
+    else label = 'Amount (1 = ' + f.unit + ')';
+    var qf = field(label, { type: 'text', inputmode: 'decimal', autocomplete: 'off', value: fmtQty(f.qty) });
+    var pv = h('p', { class: 'optinfo' }), er = h('p', { class: 'warn-t' });
+    box.appendChild(h('b', {}, e.n)); box.appendChild(qf.el);
+    if (f.src === 'usda' && typeof f.fi === 'number' && window.FOODS && window.FOODS[f.fi]) {
+      units = usdaUnits(window.FOODS[f.fi]);
+      us = h('select', {}, units.map(function (u, k) { return h('option', { value: String(k) }, u.t); }));
+      var cur = 0; units.forEach(function (u, k) { if ((u.unit || u.t) === f.unit) cur = k; });
+      us.value = String(cur);
+      box.appendChild(h('label', { class: 'field' }, h('span', { class: 'fl' }, 'Portion'), us));
+    }
+    function calc() {
+      var n = qtyNum(qf.input.value);
+      if (isNaN(n)) { pv.textContent = ''; return null; }
+      var g = clone(f); g.qty = n;
+      if (us) { var u = units[+us.value]; g.unit = u.unit || u.t; g.kpu = u.kpu; g.ppu = u.ppu; if (u.fmt) g.fmt = u.fmt; else delete g.fmt; }
+      pv.textContent = fK(g) + ' kcal · ' + fP(g) + ' g protein';
+      return g;
+    }
+    qf.input.oninput = calc; if (us) us.onchange = calc;
+    var save = h('button', { class: 'btn', type: 'button' }, 'Save');
+    save.onclick = function () {
+      var g = calc(); if (!g) { er.textContent = 'Enter the amount as a number, like 1, 1.5 or 1/2.'; return; }
+      putEntryFood(iso, who, meal, i, g); ui.edit = null; renderToday(true);
+    };
+    box.appendChild(pv); box.appendChild(er);
+    box.appendChild(h('div', { class: 'hbtns' }, save, h('button', { class: 'btn alt', type: 'button', onclick: function () { ui.edit = null; renderToday(true); } }, 'Cancel')));
+    calc();
+    return box;
+  }
+
   function personBlock(meal, iso, day, who) {
     var key = meal.name, list = listOf(day, who, key), mode = ui.mode[key] || (list.length ? 'idle' : 'search');
     if (!list.length) mode = 'search';
     var box = h('div', { class: 'person' }, h('div', { class: 'lab' }, whoName(who)));
     list.forEach(function (e, i) {
-      box.appendChild(h('div', { class: 'fline' },
-        h('div', { class: 'ft' }, h('b', {}, e.n), e.a ? h('span', { class: 'fa' }, e.a) : null, h('span', { class: 'fn' }, e.k + ' kcal · ' + e.p + ' g protein')),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Remove ' + e.n, onclick: function () { removeEntry(iso, who, key, i); renderToday(true); } }, '✕')));
+      var ek = who + '|' + key + '|' + i, editing = ui.edit === ek;
+      var ft = h('button', { class: 'ft ftbtn', type: 'button', 'aria-expanded': editing ? 'true' : 'false', 'aria-label': 'Change the amount of ' + e.n,
+        onclick: function () { ui.edit = editing ? null : ek; renderToday(true); } },
+        h('b', {}, e.n), e.a ? h('span', { class: 'fa' }, e.a) : null, h('span', { class: 'fn' }, e.k + ' kcal \u00b7 ' + e.p + ' g protein'));
+      box.appendChild(h('div', { class: 'fline' }, ft,
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Remove ' + e.n, onclick: function () { ui.edit = null; removeEntry(iso, who, key, i); renderToday(true); } }, '\u2715')));
+      if (editing) box.appendChild(editPanel(iso, who, key, i, e));
     });
     if (mode === 'search') {
       box.appendChild(searchPanel(meal, iso, who, list.length > 0));
@@ -467,12 +523,103 @@
     return h('div', { class: 'acc ' + meal.cls }, head, body);
   }
 
+  /* ---------- Backup: save everything to a file, and restore from one ---------- */
+  function validFood(f) {
+    return f && typeof f === 'object' && typeof f.name === 'string' && f.name && typeof f.qty === 'number' && typeof f.kpu === 'number' && typeof f.ppu === 'number' && f.qty > 0 && f.kpu >= 0 && f.ppu >= 0;
+  }
+  function entryKey(e) { return e.n + '|' + (e.a || '') + '|' + e.k + '|' + e.p; }
+  function validEntry(e) { return e && typeof e === 'object' && typeof e.n === 'string' && typeof e.k === 'number' && typeof e.p === 'number'; }
+  function backupData() {
+    return { app: 'meals-backup', version: 1, saved: isoOf(new Date()), own: ownData(), days: pruneDays(allDays()), view: getView(), theme: themePick };
+  }
+  /* add what is in the file to what is on the phone; nothing is deleted */
+  function mergeBackup(b) {
+    var res = { foods: 0, meals: 0, days: 0 };
+    var O = ownData();
+    ['his', 'her'].forEach(function (w) {
+      var src = b.own && b.own[w]; if (!src) return;
+      var used = {};
+      O[w].foods.forEach(function (f) { used[f.id] = true; }); O[w].meals.forEach(function (m) { used[m.id] = true; });
+      (Array.isArray(src.foods) ? src.foods : []).forEach(function (f) {
+        if (!validFood(f) || O[w].foods.some(function (x) { return foodKey(x) === foodKey(f); })) return;
+        var c = clone(f); if (!c.id || used[c.id]) c.id = uid(); used[c.id] = true; O[w].foods.push(c); res.foods++;
+      });
+      (Array.isArray(src.meals) ? src.meals : []).forEach(function (m) {
+        if (!m || typeof m.name !== 'string' || !Array.isArray(m.foods) || !m.foods.length || !m.foods.every(validFood)) return;
+        var sig = m.name + '#' + m.foods.map(foodKey).join('~');
+        if (O[w].meals.some(function (x) { return x.name + '#' + x.foods.map(foodKey).join('~') === sig; })) return;
+        var c = clone(m); if (!c.id || used[c.id]) c.id = uid(); used[c.id] = true; O[w].meals.push(c); res.meals++;
+      });
+    });
+    saveOwn(O);
+    var all = allDays();
+    Object.keys(b.days && typeof b.days === 'object' ? b.days : {}).forEach(function (iso) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return;
+      var src = b.days[iso], day = all[iso] && typeof all[iso] === 'object' ? all[iso] : { his: {}, her: {} }, added = 0;
+      ['his', 'her'].forEach(function (w) {
+        if (!src || !src[w]) return;
+        if (!day[w]) day[w] = {};
+        MEALS.forEach(function (m) {
+          var fl = Array.isArray(src[w][m.name]) ? src[w][m.name] : [];
+          if (!fl.length) return;
+          if (!Array.isArray(day[w][m.name])) day[w][m.name] = [];
+          var cnt = {}; day[w][m.name].forEach(function (e) { var k = entryKey(e); cnt[k] = (cnt[k] || 0) + 1; });
+          fl.forEach(function (e) {
+            if (!validEntry(e)) return;
+            var k = entryKey(e);
+            if (cnt[k] > 0) { cnt[k]--; return; }
+            day[w][m.name].push(clone(e)); added++;
+          });
+        });
+      });
+      if (added) { all[iso] = day; res.days++; }
+    });
+    store.set('days', pruneDays(all));
+    return res;
+  }
+  function renderBackup() {
+    appEl.textContent = '';
+    var msg = h('p', { class: 'ok-t' }), err = h('p', { class: 'warn-t' });
+    var file = h('input', { type: 'file', accept: '.json,application/json', class: 'filepick' });
+    file.hidden = true;
+    var saveB = h('button', { class: 'btn full', type: 'button' }, 'Save a backup file');
+    saveB.onclick = function () {
+      err.textContent = ''; msg.textContent = '';
+      try {
+        var blob = new Blob([JSON.stringify(backupData())], { type: 'application/json' });
+        var url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = 'meals-backup-' + isoOf(new Date()) + '.json';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        msg.textContent = 'Backup file saved. Look in Downloads or Files.';
+      } catch (e) { err.textContent = 'The backup file could not be saved.'; }
+    };
+    var restB = h('button', { class: 'btn full', type: 'button', onclick: function () { file.value = ''; file.click(); } }, 'Restore from a file');
+    file.onchange = function () {
+      err.textContent = ''; msg.textContent = '';
+      var f = file.files && file.files[0]; if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () {
+        var b = null;
+        try { b = JSON.parse(String(rd.result)); } catch (e) { b = null; }
+        if (!b || typeof b !== 'object' || b.app !== 'meals-backup' || typeof b.own !== 'object' || b.own === null || typeof b.days !== 'object' || b.days === null) { err.textContent = C.help.backupBad; return; }
+        var r = mergeBackup(b);
+        msg.textContent = (r.foods || r.meals || r.days) ? 'Added ' + r.foods + ' saved foods, ' + r.meals + ' saved meals and ' + r.days + ' days.' : 'Nothing new to add. Everything in the file is already on this phone.';
+      };
+      rd.onerror = function () { err.textContent = C.help.backupBad; };
+      rd.readAsText(f);
+    };
+    appEl.appendChild(h('div', { class: 'screen' }, backBtn(), h('h1', {}, 'Backup'), helpLine(C.help.backupLine),
+      saveB, restB, file, msg, err, backBtn()));
+    window.scrollTo(0, 0);
+  }
+
   /* ---------- screens ---------- */
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   function renderToday(keepOpen) {
     keepOpen = keepOpen === true;
     var y = keepOpen ? window.scrollY : 0;
-    if (!keepOpen) { openMeal = null; openGroups = {}; ui.who = {}; ui.mode = {}; }
+    if (!keepOpen) { openMeal = null; openGroups = {}; ui.who = {}; ui.mode = {}; ui.edit = null; }
     var now = new Date(), iso = isoOf(now), day = getDay(iso), view = getView();
     appEl.textContent = '';
     var scr = h('div', { class: 'screen' }, h('h1', {}, 'Meals'),
@@ -495,6 +642,7 @@
     go(C.own.title, function () { renderOwn(); });
     go(C.about.title, function () { renderSection('about'); });
     go('Past days', function () { renderHistory(); });
+    go('Backup', function () { renderBackup(); });
     go('Theme', function () { renderTheme(); });
     scr.appendChild(nav);
     appEl.appendChild(scr);

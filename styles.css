@@ -210,3 +210,10 @@ html[data-theme] .grp-head{border-radius:20px;border-color:var(--line);backgroun
 .donebox{margin:8px 0}
 .donebox .field{margin:8px 0}
 .own-item.addnew{border-style:dashed}
+
+/* change a food's amount, and the Backup screen */
+.ftbtn{display:block;text-align:left;background:none;border:0;padding:0;color:inherit;min-height:48px}
+.ftbtn b{display:block}
+.editbox{margin:-2px 0 8px}
+.filepick{display:none}
+.btn.full{display:block;width:100%;margin:8px 0}
